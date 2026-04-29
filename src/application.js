@@ -49,8 +49,13 @@ app.get("/api/health", (req, res) => {
 });
 
 app.get("/api/config/public", (req, res) => {
-  const httpsReady = isHttpsReady(config);
+  const netlifyRuntime = isNetlifyRuntime();
+  const httpsReady = netlifyRuntime ? true : isHttpsReady(config);
   const requestHost = sanitizeHost(req.hostname);
+  const requestOrigin = getRequestOrigin(req);
+  const recommendedOrigins = netlifyRuntime
+    ? [requestOrigin].filter(Boolean)
+    : buildRecommendedOrigins(requestHost, httpsReady);
 
   res.json({
     success: true,
@@ -60,10 +65,14 @@ app.get("/api/config/public", (req, res) => {
       weatherConfigured: Boolean(config.qweatherApiKey),
       httpsEnabled: httpsReady,
       httpsPort: config.httpsPort,
-      port: config.port,
-      dataDir: config.dataDir,
-      recommendedOrigins: buildRecommendedOrigins(requestHost, httpsReady),
-      setupHints: buildSetupHints(config)
+      port: netlifyRuntime ? null : config.port,
+      dataDir: netlifyRuntime ? `${config.dataDir} (ephemeral runtime storage)` : config.dataDir,
+      deploymentTarget: netlifyRuntime ? "netlify" : "local",
+      recommendedOrigins,
+      setupHints: buildSetupHints(config, {
+        netlifyRuntime,
+        requestOrigin
+      })
     }
   });
 });
@@ -263,7 +272,11 @@ function buildStorageSummary(options = {}) {
   };
 }
 
-function buildSetupHints(currentConfig) {
+function buildSetupHints(currentConfig, options = {}) {
+  if (options.netlifyRuntime) {
+    return buildNetlifySetupHints(currentConfig, options.requestOrigin);
+  }
+
   const hints = [];
   const httpsReady = isHttpsReady(currentConfig);
 
@@ -282,6 +295,27 @@ function buildSetupHints(currentConfig) {
     hints.push("手机联调需要 HTTPS 证书。请在 .env 中配置 SSL_CERT_PATH 与 SSL_KEY_PATH 后再使用手机定位。");
   }
   hints.push("手机联调时，请把电脑和手机放在同一局域网，并把局域网访问地址也加入百度地图白名单。");
+
+  return hints;
+}
+
+function buildNetlifySetupHints(currentConfig, requestOrigin) {
+  const hints = [];
+
+  if (requestOrigin) {
+    hints.push(`This site is running on Netlify. Open ${requestOrigin} in the browser.`);
+  }
+
+  if (!currentConfig.baiduMapAk) {
+    hints.push("Add BAIDU_MAP_AK in Netlify site environment variables after deployment.");
+  }
+
+  if (!currentConfig.qweatherApiKey) {
+    hints.push("Add QWEATHER_API_KEY in Netlify site environment variables to enable live weather and AQI.");
+  }
+
+  hints.push("This deploy uses Netlify Functions, so the local SQLite file is not durable storage.");
+  hints.push("If you need persistent records later, move location and weather snapshots to Netlify Blobs or another database.");
 
   return hints;
 }
@@ -309,6 +343,21 @@ function buildRecommendedOrigins(requestHost, httpsReady) {
 
 function sanitizeHost(value) {
   return String(value || "").trim().replace(/^\[|\]$/g, "");
+}
+
+function getRequestOrigin(req) {
+  const forwardedProto = sanitizeHost(req.headers["x-forwarded-proto"]);
+  const host = sanitizeHost(req.headers.host || req.hostname);
+
+  if (!host) {
+    return "";
+  }
+
+  return `${forwardedProto || req.protocol || "https"}://${host}`;
+}
+
+function isNetlifyRuntime() {
+  return Boolean(process.env.NETLIFY || process.env.URL || process.env.DEPLOY_PRIME_URL);
 }
 
 function isHttpsReady(currentConfig) {

@@ -20,5 +20,9 @@
   "license": "MIT",
   "dependencies": {
     "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^5.2.0",
+    "serverless-http": "^4.0.0"
   }
 }
