@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>雾霾探测系统 - Smog Detection System</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <div class="topbar-main">
+          <p class="eyebrow">SMOG DETECTION SYSTEM</p>
+          <h1>雾霾探测系统</h1>
+          <div class="header-notice" id="bannerMessage">
+            页面加载后将按照“先存服务器，再显客户端”的流程拉取数据。
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <div class="time-box">
+            <p>更新时间</p>
+            <strong id="updateTime">--</strong>
+          </div>
+          <button id="refreshButton" class="refresh-button" type="button">
+            <i data-lucide="refresh-cw"></i>
+            <span>刷新数据</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="dashboard">
+        <section class="card summary-card location-card">
+          <div class="icon-badge icon-blue">
+            <i data-lucide="map-pin"></i>
+          </div>
+          <div>
+            <p class="micro-label">当前城市</p>
+            <strong id="cityName" class="headline-text">等待定位</strong>
+          </div>
+        </section>
+
+        <section class="card summary-card state-card">
+          <div class="icon-badge icon-green">
+            <i data-lucide="navigation"></i>
+          </div>
+          <div>
+            <p class="micro-label">定位状态</p>
+            <strong id="locationStatus" class="headline-text">准备中</strong>
+          </div>
+        </section>
+
+        <section class="card weather-card">
+          <div class="card-header">
+            <h2><i data-lucide="cloud-sun"></i> 天气详情</h2>
+            <span id="weatherText" class="badge">待加载</span>
+          </div>
+          <div class="weather-layout">
+            <div class="temperature-block">
+              <p class="micro-label">当前温度</p>
+              <div class="temperature-value-wrap">
+                <span id="currentTemp" class="temperature-value">--</span>
+                <span class="temperature-unit">°C</span>
+              </div>
+            </div>
+            <div class="weather-metrics">
+              <article class="metric-card">
+                <span class="micro-label">体感温度</span>
+                <strong id="feelsLike">--</strong>
+              </article>
+              <article class="metric-card">
+                <span class="micro-label">湿度</span>
+                <strong id="humidity">--</strong>
+              </article>
+              <article class="metric-card">
+                <span class="micro-label">风向风力</span>
+                <strong id="windInfo">--</strong>
+              </article>
+              <article class="metric-card">
+                <span class="micro-label">能见度</span>
+                <strong id="visibility">--</strong>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section class="card aqi-card">
+          <div class="card-header">
+            <h2><i data-lucide="wind"></i> 空气质量</h2>
+            <span id="aqiLevel" class="badge">--</span>
+          </div>
+          <div class="aqi-layout">
+            <div id="aqiRing" class="aqi-circle">
+              <span id="aqiValue" class="aqi-number">--</span>
+              <span class="aqi-label">AQI</span>
+            </div>
+            <div class="aqi-detail">
+              <div>
+                <p class="micro-label">空气等级</p>
+                <strong id="aqiCategory">--</strong>
+              </div>
+              <div>
+                <p class="micro-label">首要污染物</p>
+                <strong id="primaryPollutant">--</strong>
+              </div>
+              <div class="tip-card">
+                <p id="healthAdvice">暂无健康建议</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="pollutants-grid" id="pollutantsList">
+          <article class="card pollutant-card empty-card">
+            <span class="micro-label">污染物摘要</span>
+            <strong>等待空气质量数据</strong>
+          </article>
+        </section>
+
+        <section class="card chart-card">
+          <div class="card-header">
+            <h2><i data-lucide="chart-line"></i> 未来 24 小时温湿度折线图</h2>
+          </div>
+          <div id="chart" class="chart-box"></div>
+        </section>
+
+        <section class="card setup-card">
+          <div class="card-header">
+            <h2><i data-lucide="shield-check"></i> 联调状态</h2>
+            <span id="setupOverallStatus" class="badge">待检查</span>
+          </div>
+          <div class="triple-grid">
+            <article class="mini-metric">
+              <span class="micro-label">百度地图 API</span>
+              <strong id="mapConfigStatus">未检查</strong>
+            </article>
+            <article class="mini-metric">
+              <span class="micro-label">和风天气 API</span>
+              <strong id="weatherConfigStatus">未检查</strong>
+            </article>
+            <article class="mini-metric">
+              <span class="micro-label">HTTPS 手机定位</span>
+              <strong id="httpsStatus">未检查</strong>
+            </article>
+          </div>
+          <div class="debug-box">
+            <p id="recommendedOrigin">--</p>
+            <ol id="setupHints" class="hint-list">
+              <li>正在读取服务端配置…</li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="card proof-card">
+          <div class="card-header">
+            <h2><i data-lucide="database"></i> 服务器存储证明</h2>
+            <button id="exportButton" class="ghost-button" type="button">导出记录</button>
+          </div>
+          <div class="double-grid">
+            <article class="storage-box">
+              <span class="micro-label">定位记录总数</span>
+              <strong id="locationCount">0</strong>
+            </article>
+            <article class="storage-box">
+              <span class="micro-label">天气快照数</span>
+              <strong id="snapshotCount">0</strong>
+            </article>
+          </div>
+          <div class="proof-footer">
+            <div>
+              <p class="micro-label">最近入库城市</p>
+              <strong id="latestStoredCity">暂无</strong>
+            </div>
+            <div class="proof-time">
+              <p class="micro-label">最近入库时间</p>
+              <strong id="latestStoredTime">--</strong>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer-text">
+        <p>© 2026 雾霾探测系统设计 - 西安电子科技大学 软件学院</p>
+      </footer>
+    </div>
+    <script src="/client.runtime.js"></script>
+  </body>
+</html>

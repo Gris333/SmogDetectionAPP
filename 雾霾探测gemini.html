@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>雾霾探测系统 - Smog Detection System</title>
+    <!-- 引入 Tailwind CSS 用于快速布局 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 ECharts -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <!-- 引入 Lucide 图标 -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-color: #f0f4f9;
+            --card-bg: rgba(255, 255, 255, 0.8);
+            --primary-blue: #3b82f6;
+            --aqi-green: #10b981;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at top right, #dbeafe, transparent),
+                              radial-gradient(circle at bottom left, #e0f2fe, transparent);
+            min-height: 100vh;
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            color: #1e293b;
+        }
+
+        .glass-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease;
+        }
+
+        .aqi-circle {
+            width: 180px;
+            height: 180px;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle, #10b981, #059669);
+            color: white;
+            box-shadow: 0 10px 25px rgba(16, 185, 129, 0.3);
+            margin: 0 auto;
+        }
+
+        .status-badge {
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .status-online { background: #dcfce7; color: #166534; }
+        .btn-refresh {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            transition: all 0.2s;
+        }
+        .btn-refresh:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+        
+        #chart-container {
+            width: 100%;
+            height: 350px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto space-y-6">
+        
+        <!-- Header Section -->
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
+            <div>
+                <p class="text-blue-500 font-bold tracking-widest text-xs">SMOG DETECTION SYSTEM</p>
+                <h1 class="text-3xl font-extrabold text-slate-800">雾霾探测系统</h1>
+            </div>
+            <div class="mt-4 md:mt-0 flex gap-4">
+                <div class="text-right">
+                    <p class="text-gray-400 text-sm">更新时间</p>
+                    <p id="current-time" class="font-semibold text-slate-700">4月23日 09:54</p>
+                </div>
+                <button onclick="refreshData()" class="btn-refresh text-white px-6 py-2 rounded-xl flex items-center gap-2">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    刷新数据
+                </button>
+            </div>
+        </header>
+
+        <!-- Top Grid: Location and Basic Info -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="glass-card p-6 flex items-center gap-4">
+                <div class="bg-blue-100 p-3 rounded-full text-blue-600">
+                    <i data-lucide="map-pin"></i>
+                </div>
+                <div>
+                    <p class="text-gray-400 text-sm">当前城市</p>
+                    <p id="location-text" class="text-lg font-bold">陕西省 西安 长安区</p>
+                </div>
+            </div>
+            <div class="glass-card p-6 flex items-center gap-4">
+                <div class="bg-green-100 p-3 rounded-full text-green-600">
+                    <i data-lucide="navigation"></i>
+                </div>
+                <div>
+                    <p class="text-gray-400 text-sm">定位状态</p>
+                    <p class="text-lg font-bold text-green-600">定位成功</p>
+                </div>
+            </div>
+            <div class="glass-card p-6">
+                <p class="text-sm text-gray-500 leading-relaxed italic">
+                    “ 实时天气、AQI 和温湿度曲线已自服务器更新并返回。 ”
+                </p>
+            </div>
+        </div>
+
+        <!-- Main Content: Weather Details and AQI -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            <!-- Weather Detail Card -->
+            <div class="glass-card p-8">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="font-bold text-lg flex items-center gap-2 text-slate-700">
+                        <i data-lucide="cloud-sun" class="text-blue-500"></i> 天气详情
+                    </h3>
+                    <span class="status-badge status-online">晴</span>
+                </div>
+                <div class="flex items-end gap-8">
+                    <div class="flex items-start">
+                        <span id="temp-main" class="text-7xl font-light text-slate-800">15</span>
+                        <span class="text-3xl mt-2 text-slate-500">°C</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-x-12 gap-y-4 flex-1">
+                        <div>
+                            <p class="text-gray-400 text-xs">体感温度</p>
+                            <p class="font-semibold">13 °C</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-400 text-xs">湿度</p>
+                            <p class="font-semibold">51 %</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-400 text-xs">风向风力</p>
+                            <p class="font-semibold">西北风 1 级</p>
+                        </div>
+                        <div>
+                            <p class="text-gray-400 text-xs">能见度</p>
+                            <p class="font-semibold">30 km</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AQI Card -->
+            <div class="glass-card p-8">
+                <div class="flex justify-between items-center mb-2">
+                    <h3 class="font-bold text-lg flex items-center gap-2 text-slate-700">
+                        <i data-lucide="wind" class="text-green-500"></i> 空气质量
+                    </h3>
+                    <span class="status-badge bg-green-100 text-green-700">一级 (优)</span>
+                </div>
+                <div class="flex flex-col md:flex-row items-center gap-8">
+                    <div class="aqi-circle">
+                        <span id="aqi-value" class="text-5xl font-black">47</span>
+                        <span class="text-sm opacity-80">AQI</span>
+                    </div>
+                    <div class="space-y-4 flex-1">
+                        <div>
+                            <p class="text-gray-400 text-xs uppercase tracking-wider">主要污染物</p>
+                            <p class="font-bold text-slate-700">暂无</p>
+                        </div>
+                        <div class="p-4 bg-green-50 rounded-2xl border border-green-100">
+                            <p class="text-green-800 text-sm leading-relaxed">
+                                空气质量令人满意，基本无空气污染，适合正常户外活动。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pollutants Grid -->
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div class="glass-card p-4 text-center">
+                <p class="text-gray-400 text-xs mb-1">PM 2.5</p>
+                <p class="text-lg font-bold">13 <span class="text-[10px] font-normal text-gray-400">μg/m³</span></p>
+            </div>
+            <div class="glass-card p-4 text-center">
+                <p class="text-gray-400 text-xs mb-1">PM 10</p>
+                <p class="text-lg font-bold">47 <span class="text-[10px] font-normal text-gray-400">μg/m³</span></p>
+            </div>
+            <div class="glass-card p-4 text-center">
+                <p class="text-gray-400 text-xs mb-1">NO2</p>
+                <p class="text-lg font-bold">22 <span class="text-[10px] font-normal text-gray-400">μg/m³</span></p>
+            </div>
+            <div class="glass-card p-4 text-center">
+                <p class="text-gray-400 text-xs mb-1">O3</p>
+                <p class="text-lg font-bold">57 <span class="text-[10px] font-normal text-gray-400">μg/m³</span></p>
+            </div>
+            <div class="glass-card p-4 text-center">
+                <p class="text-gray-400 text-xs mb-1">SO2</p>
+                <p class="text-lg font-bold">5 <span class="text-[10px] font-normal text-gray-400">μg/m³</span></p>
+            </div>
+            <div class="glass-card p-4 text-center">
+                <p class="text-gray-400 text-xs mb-1">CO</p>
+                <p class="text-lg font-bold">0.4 <span class="text-[10px] font-normal text-gray-400">mg/m³</span></p>
+            </div>
+        </div>
+
+        <!-- Chart Section -->
+        <div class="glass-card p-6">
+            <h3 class="font-bold text-lg mb-6 flex items-center gap-2 text-slate-700">
+                <i data-lucide="line-chart" class="text-blue-500"></i> 未来 24 小时温湿度折线图
+            </h3>
+            <div id="chart-container"></div>
+        </div>
+
+        <!-- Debug and Server Info Section -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="glass-card p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h4 class="font-bold text-slate-700 flex items-center gap-2">
+                        <i data-lucide="shield-check" class="text-blue-500"></i> 联调状态
+                    </h4>
+                    <span class="status-badge status-online">可联调</span>
+                </div>
+                <div class="grid grid-cols-3 gap-4 mb-6 text-sm">
+                    <div>
+                        <p class="text-gray-400 text-xs">百度地图API</p>
+                        <p class="font-semibold text-green-600">已配置</p>
+                    </div>
+                    <div>
+                        <p class="text-gray-400 text-xs">和风天气API</p>
+                        <p class="font-semibold text-green-600">已配置</p>
+                    </div>
+                    <div>
+                        <p class="text-gray-400 text-xs">数据库状态</p>
+                        <p class="font-semibold text-blue-600">正常</p>
+                    </div>
+                </div>
+                <div class="bg-slate-50 p-4 rounded-xl text-xs text-gray-500 font-mono space-y-1">
+                    <p>API Endpoint: http://localhost:3000</p>
+                    <p>1. 建议把 DATA_DIR 设置为您自己的持久化目录。</p>
+                    <p>2. 手机联调时，请把电脑和手机放在同一局域网。</p>
+                </div>
+            </div>
+
+            <div class="glass-card p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h4 class="font-bold text-slate-700 flex items-center gap-2">
+                        <i data-lucide="database" class="text-indigo-500"></i> 服务器存储证明
+                    </h4>
+                    <button class="text-blue-500 text-xs font-bold hover:underline">导出记录</button>
+                </div>
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div class="bg-white/50 p-4 rounded-xl">
+                        <p class="text-gray-400 text-xs">定位记录总数</p>
+                        <p class="text-2xl font-bold">128</p>
+                    </div>
+                    <div class="bg-white/50 p-4 rounded-xl">
+                        <p class="text-gray-400 text-xs">天气快照数</p>
+                        <p class="text-2xl font-bold">42</p>
+                    </div>
+                </div>
+                <div class="flex justify-between items-center text-sm text-gray-500 border-t pt-4 border-white/40">
+                    <p>最近入库时间</p>
+                    <p class="font-medium text-slate-700">2026-04-23 09:54:31</p>
+                </div>
+            </div>
+        </div>
+
+        <footer class="text-center py-8 text-gray-400 text-sm">
+            <p>© 2026 雾霾探测系统设计 - 西安电子科技大学 软件学院</p>
+        </footer>
+
+    </div>
+
+    <script>
+        // 初始化图标
+        lucide.createIcons();
+
+        // 模拟数据刷新
+        function refreshData() {
+            const btn = document.querySelector('.btn-refresh i');
+            btn.classList.add('animate-spin');
+            
+            setTimeout(() => {
+                btn.classList.remove('animate-spin');
+                // 模拟温度微调
+                const temp = 15 + Math.floor(Math.random() * 3);
+                document.getElementById('temp-main').innerText = temp;
+                const now = new Date();
+                document.getElementById('current-time').innerText = `${now.getMonth()+1}月${now.getDate()}日 ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+                
+                // 重新初始化图表（模拟数据变化）
+                initChart();
+                console.log("数据已从服务器同步...");
+            }, 800);
+        }
+
+        // 初始化 ECharts
+        function initChart() {
+            const chartDom = document.getElementById('chart-container');
+            const myChart = echarts.init(chartDom);
+            
+            const hours = Array.from({length: 24}, (_, i) => {
+                const h = (10 + i) % 24;
+                return `${h.toString().padStart(2, '0')}:00`;
+            });
+
+            // 模拟温湿度数据
+            const tempData = [14, 15, 17, 19, 21, 22, 23, 23, 20, 18, 17, 16, 14, 12, 11, 10, 11, 12, 13, 13, 13, 13, 14, 16];
+            const humData = [45, 42, 38, 35, 36, 35, 35, 40, 48, 55, 58, 62, 65, 68, 70, 72, 70, 71, 74, 76, 75, 70, 65, 55];
+
+            const option = {
+                tooltip: {
+                    trigger: 'axis',
+                    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                    borderWidth: 0,
+                    shadowBlur: 10,
+                    shadowColor: 'rgba(0,0,0,0.1)'
+                },
+                legend: {
+                    data: ['温度', '湿度'],
+                    bottom: 0
+                },
+                grid: {
+                    left: '3%',
+                    right: '4%',
+                    bottom: '10%',
+                    top: '5%',
+                    containLabel: true
+                },
+                xAxis: {
+                    type: 'category',
+                    boundaryGap: false,
+                    data: hours,
+                    axisLine: { lineStyle: { color: '#94a3b8' } }
+                },
+                yAxis: [
+                    {
+                        type: 'value',
+                        name: '温度(°C)',
+                        splitLine: { lineStyle: { type: 'dashed', color: '#e2e8f0' } }
+                    },
+                    {
+                        type: 'value',
+                        name: '湿度(%)',
+                        max: 100,
+                        splitLine: { show: false }
+                    }
+                ],
+                series: [
+                    {
+                        name: '温度',
+                        type: 'line',
+                        smooth: true,
+                        data: tempData,
+                        lineStyle: { width: 4, color: '#3b82f6' },
+                        itemStyle: { color: '#3b82f6' },
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(59, 130, 246, 0.2)' },
+                                { offset: 1, color: 'rgba(59, 130, 246, 0)' }
+                            ])
+                        }
+                    },
+                    {
+                        name: '湿度',
+                        type: 'line',
+                        smooth: true,
+                        yAxisIndex: 1,
+                        data: humData,
+                        lineStyle: { width: 4, color: '#10b981' },
+                        itemStyle: { color: '#10b981' },
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(16, 185, 129, 0.2)' },
+                                { offset: 1, color: 'rgba(16, 185, 129, 0)' }
+                            ])
+                        }
+                    }
+                ]
+            };
+
+            myChart.setOption(option);
+            
+            // 响应式处理
+            window.addEventListener('resize', () => myChart.resize());
+        }
+
+        // 页面加载完成后初始化
+        window.onload = () => {
+            initChart();
+        };
+    </script>
+</body>
+</html>
